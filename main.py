@@ -1,5 +1,6 @@
 from codeagent.graph import code_agent
 from chatagent.graph import chat_agent
+from investagent.graph import invest_agent
 from langchain_core.messages import HumanMessage
 import uuid
 from log.logger import AgentCallbackHandler, get_logger, trace_recorder
@@ -183,6 +184,62 @@ class ChatAgentSession:
         self.logger.info("已清空会话历史")
 
 
+class InvestAgentSession:
+    def __init__(self, thread_id: str = None):
+        self.thread_id = thread_id or str(uuid.uuid4())
+        self.config = {"configurable": {"thread_id": self.thread_id}}
+        self.logger = get_logger(self.thread_id)
+        self.logger.info("Invest 会话创建成功")
+        trace_recorder.reset_thread(self.thread_id)
+
+    def chat(self, user_input: str) -> str:
+        """同步对话（无中断，直接返回结果）"""
+        self.logger.info(f"用户输入: {user_input}")
+        callback = AgentCallbackHandler(self.thread_id)
+
+        result = invest_agent.invoke(
+            {"messages": [HumanMessage(content=user_input)]},
+            config={**self.config, "callbacks": [callback]},
+        )
+
+        final_reply = result["messages"][-1].content
+        self.logger.info(f"最终回复: {final_reply[:200]}")
+        return final_reply
+
+    def stream_chat(self, user_input: str):
+        """流式对话"""
+        self.logger.info(f"用户输入(流式): {user_input}")
+        callback = AgentCallbackHandler(self.thread_id)
+
+        final_content = ""
+        for event in invest_agent.stream(
+                {"messages": [HumanMessage(content=user_input)]},
+                config={**self.config, "callbacks": [callback]},
+                stream_mode="values",
+        ):
+            last_msg = event["messages"][-1]
+            if last_msg.type == "ai" and not last_msg.tool_calls:
+                final_content = last_msg.content
+
+        yield final_content
+        self.logger.info("流式回复结束")
+
+    def get_history(self):
+        state = invest_agent.get_state(self.config)
+        return state.values["messages"]
+
+    def clear_history(self):
+        from langchain_core.messages import RemoveMessage
+        state = invest_agent.get_state(self.config)
+        messages = state.values["messages"]
+        if not messages:
+            return
+        delete_messages = [RemoveMessage(id=msg.id) for msg in messages]
+        invest_agent.update_state(self.config, {"messages": delete_messages})
+        trace_recorder.reset_thread(self.thread_id)
+        self.logger.info("已清空会话历史")
+
+
 def main():
     print("=" * 60)
     print("Agent 系统 - 基于 LangGraph")
@@ -191,25 +248,32 @@ def main():
 
     # 选择 Agent 类型
     print("\n请选择 Agent 类型：")
-    print("  1. Code Agent  - 代码助手（文件读写、人工确认）")
-    print("  2. Chat Agent  - 对话助手（简洁回答、通用工具）")
+    print("  1. Code Agent   - 代码助手（文件读写、人工确认）")
+    print("  2. Chat Agent   - 对话助手（简洁回答、通用工具）")
+    print("  3. Invest Agent - 投资助手（行情分析、财经新闻）")
 
     while True:
-        choice = input("\n请输入选项 (1/2，默认 1): ").strip()
+        choice = input("\n请输入选项 (1/2/3，默认 1): ").strip()
         if choice in ["", "1"]:
             agent_type = "code"
             break
         elif choice == "2":
             agent_type = "chat"
             break
-        print("请输入 1 或 2")
+        elif choice == "3":
+            agent_type = "invest"
+            break
+        print("请输入 1、2 或 3")
 
     if agent_type == "code":
         print("\n🚀 Code Agent 已启动")
         session = CodeAgentSession()
-    else:
+    elif agent_type == "chat":
         print("\n💬 Chat Agent 已启动")
         session = ChatAgentSession()
+    else:
+        print("\n📈 Invest Agent 已启动")
+        session = InvestAgentSession()
 
     while True:
         try:
