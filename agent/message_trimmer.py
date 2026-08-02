@@ -92,8 +92,8 @@ def trim_by_tokens(
 def build_prompt_messages(
         system_prompt: str,
         history_messages: List[BaseMessage],
-        max_turns: int = 6,
-        max_tokens: int = 4000
+        max_turns: int = 20,
+        max_tokens: int = 20000
 ) -> List[BaseMessage]:
     """
     构建最终传给大模型的消息列表
