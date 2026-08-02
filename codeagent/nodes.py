@@ -5,7 +5,7 @@ from codeagent.state import AgentState
 from configs.config import MAX_TOOL_CALLS
 from log.logger import log_node
 from providers.llm import get_qwen_llm
-from tools import active_tools, DANGEROUS_TOOLS
+from tools import code_tools, DANGEROUS_TOOLS
 
 # ========== 配置：需要人工确认的危险工具（写操作） ==========
 SYSTEM_PROMPT = """你是一个专业的代码助手（Code Agent），擅长编写、审查和修改代码。
@@ -31,7 +31,7 @@ SYSTEM_PROMPT = """你是一个专业的代码助手（Code Agent），擅长编
 @log_node("agent")
 def agent_node(state: AgentState) -> AgentState:
     llm = get_qwen_llm()
-    llm_with_tools = llm.bind_tools(active_tools)
+    llm_with_tools = llm.bind_tools(code_tools)
 
     messages = build_prompt_messages(
         system_prompt=SYSTEM_PROMPT,
@@ -132,7 +132,7 @@ def route_after_confirm(state: AgentState) -> str:
 @log_node("tools")
 def tool_node(state: AgentState) -> AgentState:
     from langgraph.prebuilt import ToolNode
-    tool_executor = ToolNode(active_tools)
+    tool_executor = ToolNode(code_tools)
     result = tool_executor.invoke(state)
     return {
         "messages": result["messages"],
