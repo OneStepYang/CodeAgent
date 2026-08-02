@@ -1,4 +1,5 @@
 from codeagent.graph import code_agent
+from chatagent.graph import chat_agent
 from langchain_core.messages import HumanMessage
 import uuid
 from log.logger import AgentCallbackHandler, get_logger, trace_recorder
@@ -126,13 +127,89 @@ class CodeAgentSession:
         self.logger.info("已清空会话历史")
 
 
+class ChatAgentSession:
+    def __init__(self, thread_id: str = None):
+        self.thread_id = thread_id or str(uuid.uuid4())
+        self.config = {"configurable": {"thread_id": self.thread_id}}
+        self.logger = get_logger(self.thread_id)
+        self.logger.info("Chat 会话创建成功")
+        trace_recorder.reset_thread(self.thread_id)
+
+    def chat(self, user_input: str) -> str:
+        """同步对话（无中断，直接返回结果）"""
+        self.logger.info(f"用户输入: {user_input}")
+        callback = AgentCallbackHandler(self.thread_id)
+
+        result = chat_agent.invoke(
+            {"messages": [HumanMessage(content=user_input)]},
+            config={**self.config, "callbacks": [callback]},
+        )
+
+        final_reply = result["messages"][-1].content
+        self.logger.info(f"最终回复: {final_reply[:200]}")
+        return final_reply
+
+    def stream_chat(self, user_input: str):
+        """流式对话"""
+        self.logger.info(f"用户输入(流式): {user_input}")
+        callback = AgentCallbackHandler(self.thread_id)
+
+        final_content = ""
+        for event in chat_agent.stream(
+                {"messages": [HumanMessage(content=user_input)]},
+                config={**self.config, "callbacks": [callback]},
+                stream_mode="values",
+        ):
+            last_msg = event["messages"][-1]
+            if last_msg.type == "ai" and not last_msg.tool_calls:
+                final_content = last_msg.content
+
+        yield final_content
+        self.logger.info("流式回复结束")
+
+    def get_history(self):
+        state = chat_agent.get_state(self.config)
+        return state.values["messages"]
+
+    def clear_history(self):
+        from langchain_core.messages import RemoveMessage
+        state = chat_agent.get_state(self.config)
+        messages = state.values["messages"]
+        if not messages:
+            return
+        delete_messages = [RemoveMessage(id=msg.id) for msg in messages]
+        chat_agent.update_state(self.config, {"messages": delete_messages})
+        trace_recorder.reset_thread(self.thread_id)
+        self.logger.info("已清空会话历史")
+
+
 def main():
     print("=" * 60)
-    print("Code Agent - 基于 LangGraph 的代码助手")
-    print("支持文件读写、多轮对话、人工确认，输入 quit 退出")
+    print("Agent 系统 - 基于 LangGraph")
+    print("支持多轮对话、工具调用，输入 quit 退出")
     print("=" * 60)
 
-    session = CodeAgentSession()
+    # 选择 Agent 类型
+    print("\n请选择 Agent 类型：")
+    print("  1. Code Agent  - 代码助手（文件读写、人工确认）")
+    print("  2. Chat Agent  - 对话助手（简洁回答、通用工具）")
+
+    while True:
+        choice = input("\n请输入选项 (1/2，默认 1): ").strip()
+        if choice in ["", "1"]:
+            agent_type = "code"
+            break
+        elif choice == "2":
+            agent_type = "chat"
+            break
+        print("请输入 1 或 2")
+
+    if agent_type == "code":
+        print("\n🚀 Code Agent 已启动")
+        session = CodeAgentSession()
+    else:
+        print("\n💬 Chat Agent 已启动")
+        session = ChatAgentSession()
 
     while True:
         try:
