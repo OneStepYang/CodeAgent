@@ -5,6 +5,7 @@ from codeagent.state import AgentState
 from configs.config import MAX_TOOL_CALLS
 from log.logger import log_node
 from providers.llm import get_qwen_llm
+from skills import get_skill_tools
 from tools import code_tools, DANGEROUS_TOOLS
 
 # ========== 配置：需要人工确认的危险工具（写操作） ==========
@@ -31,7 +32,12 @@ SYSTEM_PROMPT = """你是一个专业的代码助手（Code Agent），擅长编
 @log_node("agent")
 def agent_node(state: AgentState) -> AgentState:
     llm = get_qwen_llm()
-    llm_with_tools = llm.bind_tools(code_tools)
+    # 提取当前会话 thread_id
+    thread_id = state.get("thread_id", "unknown")
+    # 合并原子工具 + Skill 工具
+    all_tools = code_tools + get_skill_tools(thread_id)
+    llm_with_tools = llm.bind_tools(all_tools)
+    # llm_with_tools = llm.bind_tools(code_tools)
 
     messages = build_prompt_messages(
         system_prompt=SYSTEM_PROMPT,
