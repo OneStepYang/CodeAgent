@@ -1,4 +1,4 @@
-from agent.graph import code_agent
+from codeagent.graph import code_agent
 from langchain_core.messages import HumanMessage
 import uuid
 from log.logger import AgentCallbackHandler, get_logger, trace_recorder

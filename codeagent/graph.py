@@ -1,7 +1,7 @@
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import StateGraph, START, END
 
-from agent.nodes import (
+from codeagent.nodes import (
     agent_node,
     tool_node,
     should_continue,
@@ -10,7 +10,7 @@ from agent.nodes import (
     human_confirm_node,
     route_after_confirm
 )
-from agent.state import AgentState
+from codeagent.state import AgentState
 
 
 def build_agent_graph():

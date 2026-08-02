@@ -1,7 +1,7 @@
 from langchain_core.messages import ToolMessage
 
-from agent.message_trimmer import build_prompt_messages
-from agent.state import AgentState
+from codeagent.message_trimmer import build_prompt_messages
+from codeagent.state import AgentState
 from configs.config import MAX_TOOL_CALLS
 from log.logger import log_node
 from providers.llm import get_qwen_llm
